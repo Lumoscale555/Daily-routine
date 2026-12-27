@@ -1,0 +1,27 @@
+{
+  "framework": "vite",
+  "functions": {
+    "api/index.ts": {
+      "maxDuration": 60,
+      "excludeFiles": "node_modules/@electric-sql/**"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api?path=:path*"
+    },
+    {
+      "source": "/(weekly|monthly|analysis|settings|login)",
+      "destination": "/index.html"
+    }
+  ],
+  "schedules": {
+    "nightly-reminder": {
+      "schedule": "0 23 * * *",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/remind",
+      "requestMethod": "GET"
+    }
+  }
+}
