@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
@@ -39,6 +40,8 @@ const localApi = (): Plugin => ({
 
 export default defineConfig({
   plugins: [react(), localApi()],
+  resolve: { alias: { "@": fileURLToPath(new URL("./src/focus", import.meta.url)) } },
+  build: { target: "es2022" },
   // strictPort: two copies must never open the local database at once.
   server: { port: 3000, strictPort: true, watch: { ignored: ["**/.data/**"] } },
 });

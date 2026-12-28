@@ -1,5 +1,7 @@
+import type { CSSProperties } from "react";
 import { useState } from "react";
 import { Bars, ChartCard, Columns, Trend } from "../charts";
+import { GeminiReport } from "../report";
 import { Sheet } from "../sheet";
 import { useStore } from "../store";
 import { lastPeriods, PeriodTiles, useSummary } from "../summary";
@@ -16,7 +18,7 @@ export default function Weekly() {
   const trend = lastPeriods("weekly", week, 8).map((w) => ({ ...s.tallyDays(weekDays(w)), label: fmt(w, short), title: `Week of ${fmt(w, short)}` }));
   return (
     <>
-      <header className="page-head">
+      <header className="page-head" style={{ "--title": "linear-gradient(to right, #8b5cf6, #2563eb)" } as CSSProperties}>
         <div><h1>Weekly</h1><p className="muted">{fmt(days[0], short)} to {fmt(days[6], { ...short, year: "numeric" })}</p></div>
         <div className="head-actions">
           <Stepper cadence="weekly" date={week} onChange={(d) => setPicked(d === weekStart(today) ? null : d)} />
@@ -24,6 +26,7 @@ export default function Weekly() {
         </div>
       </header>
       <PeriodTiles total={s.total} before={s.tallyDays(weekDays(addDays(week, -7)))} byHabit={s.byHabit} unit="week" />
+      <GeminiReport period="week" start={week} />
       <PeriodTasks cadence="weekly" date={week} />
       <section className="card"><h2>Daily tasks</h2><Sheet days={days} /></section>
       <div className="two">

@@ -1,6 +1,6 @@
 # Daily-routine
 
-A simple habit tracker built with Vite and React. Tick daily, weekly and monthly tasks, write why you missed one, and see charts, Gemini insights and a reminder at 11 PM.
+A simple habit tracker built with Vite and React. Tick daily, weekly and monthly tasks, write why you missed one, and see charts, Gemini reports and a reminder at 11 PM. The home page also opens Daily Focus: pick a task, set a timer and work until it ends.
 
 ## Run it on your laptop
 

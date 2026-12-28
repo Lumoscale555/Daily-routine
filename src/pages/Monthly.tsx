@@ -1,5 +1,7 @@
+import type { CSSProperties } from "react";
 import { useState } from "react";
 import { Bars, ChartCard, Columns, Trend } from "../charts";
+import { GeminiReport } from "../report";
 import { useStore } from "../store";
 import { lastPeriods, PeriodTiles, useSummary } from "../summary";
 import { AddTask, PeriodTasks, Reasons, Stepper } from "../tasks";
@@ -14,7 +16,7 @@ export default function Monthly() {
   const trend = lastPeriods("monthly", month, 6).map((m) => ({ ...s.tallyDays(monthDays(m)), label: fmt(m, { month: "short" }), title: fmt(m, { month: "long", year: "numeric" }) }));
   return (
     <>
-      <header className="page-head">
+      <header className="page-head" style={{ "--title": "linear-gradient(to right, #ec4899, #8b5cf6)" } as CSSProperties}>
         <div><h1>Monthly</h1><p className="muted">{fmt(month, { month: "long", year: "numeric" })}</p></div>
         <div className="head-actions">
           <Stepper cadence="monthly" date={month} onChange={(d) => setPicked(d === monthStart(today) ? null : d)} />
@@ -22,6 +24,7 @@ export default function Monthly() {
         </div>
       </header>
       <PeriodTiles total={s.total} before={s.tallyDays(monthDays(addMonths(month, -1)))} byHabit={s.byHabit} unit="month" />
+      <GeminiReport period="month" start={month} />
       <PeriodTasks cadence="monthly" date={month} />
       <ChartCard title="Every day this month" sub="Tasks done and missed each day" rows={s.byDay} first="Day" legend><Columns rows={s.byDay} every={5} /></ChartCard>
       <div className="two">

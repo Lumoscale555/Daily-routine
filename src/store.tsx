@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Insight } from "../server/gemini";
+import type { Insight, Period } from "../server/gemini";
 import type { Prefs } from "../server/db";
 import { localToday, toMap, type Cadence, type Entry, type EntryMap, type Habit, type Status } from "../shared/stats";
 
-export type SavedInsight = { id: number; created_at: string; content: Insight };
+export type SavedInsight = { id: number; created_at: string; kind: string; content: Insight };
 type Data = { habits: Habit[]; entries: Entry[]; prefs: Prefs; insights: SavedInsight[] };
 
 export async function api<T = unknown>(path: string, method = "GET", data?: unknown): Promise<T> {
@@ -30,7 +30,7 @@ type Store = Data & {
   addHabit: (name: string, cadence: Cadence) => Promise<boolean>;
   editHabit: (id: number, change: { name: string } | { archived: true }) => Promise<boolean>;
   savePrefs: (p: Prefs) => Promise<boolean>;
-  analyse: () => Promise<boolean>;
+  analyse: (period: Period, start: string) => Promise<boolean>;
   toast: (message: string) => void;
 };
 const Ctx = createContext<Store | null>(null);
@@ -134,9 +134,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const prefs = await api<Prefs>("settings", "PUT", p);
           patch(() => ({ prefs }));
         }),
-      analyse: () =>
+      analyse: (period: Period, start: string) =>
         enqueue(async () => {
-          const i = await api<SavedInsight>("insights", "POST", { today: localToday() });
+          const i = await api<SavedInsight>("insights", "POST", { app: "routine", period, start, today: localToday() });
           patch((d) => ({ insights: [i, ...d.insights] }));
         }),
     }),

@@ -24,6 +24,8 @@ const SCHEMA = [
     id SERIAL PRIMARY KEY,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     content TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS focus_data (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+  `ALTER TABLE insights ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'routine:all:'`,
   `CREATE TABLE IF NOT EXISTS login_fails (at TIMESTAMPTZ NOT NULL DEFAULT now())`,
 ];
 
@@ -77,6 +79,15 @@ export const getEntries = () =>
     `SELECT e.habit_id, e.date, e.status, e.note FROM entries e
      JOIN habits h ON h.id = e.habit_id WHERE NOT h.archived ORDER BY e.date, e.habit_id`,
   );
+
+export const getFocus = async () =>
+  Object.fromEntries((await q<{ key: string; value: string }>(`SELECT key, value FROM focus_data`)).map((r) => [r.key, JSON.parse(r.value) as unknown]));
+
+/** The newest reports of one app: "routine" or "focus". */
+export const getInsights = async (app: string) =>
+  (await q<{ id: number; created_at: string; kind: string; content: string }>(
+    `SELECT id, created_at, kind, content FROM insights WHERE kind LIKE $1 ORDER BY id DESC LIMIT 100`, [app + ":%"],
+  )).map((i) => ({ ...i, content: JSON.parse(i.content) }));
 
 export async function getSetting<T>(key: string, fallback: T): Promise<T> {
   const [row] = await q<{ value: string }>(`SELECT value FROM settings WHERE key = $1`, [key]);

@@ -1,9 +1,9 @@
 import { isAuthed, loginCookie, logoutCookie, same } from "../server/auth.js";
-import { getEntries, getHabits, getPrefs, q, seed, setSetting } from "../server/db.js";
-import { createInsight } from "../server/gemini.js";
+import { getEntries, getFocus, getHabits, getInsights, getPrefs, q, seed, setSetting } from "../server/db.js";
+import { autoReports, createInsight } from "../server/gemini.js";
 import { body, HttpError, text } from "../server/http.js";
 import { runReminders, sendAll, vapid } from "../server/push.js";
-import { isDate, periodStart, type Cadence, type Habit } from "../shared/stats.js";
+import { clockIn, isDate, monthStart, periodStart, weekStart, type Cadence, type Habit } from "../shared/stats.js";
 
 // The whole backend. It keeps the database and Gemini keys out of the browser.
 
@@ -16,6 +16,8 @@ function name(v: unknown) {
 /** These work without logging in. The scheduler's "GET remind" checks CRON_SECRET instead. */
 const PUBLIC = ["GET remind", "POST login", "DELETE login"];
 
+const FOCUS_KEY = /^(tasks|timer|goals:\d{4}-(W\d\d|\d\d)|(ticks|log|review):\d{4}-\d\d-\d\d)$/;
+
 const routes: Record<string, (req: Request) => Promise<unknown>> = {
   "GET state": async (req) => {
     const today = new URL(req.url).searchParams.get("today");
@@ -25,11 +27,9 @@ const routes: Record<string, (req: Request) => Promise<unknown>> = {
       getHabits(),
       getEntries(),
       getPrefs(),
-      q<{ id: number; created_at: string; content: string }>(
-        `SELECT id, created_at, content FROM insights ORDER BY id DESC LIMIT 12`,
-      ),
+      getInsights("routine"),
     ]);
-    return { habits, entries, prefs, insights: insights.map((i) => ({ ...i, content: JSON.parse(i.content) })) };
+    return { habits, entries, prefs, insights };
   },
 
   "PUT entries": async (req) => {
@@ -84,6 +84,23 @@ const routes: Record<string, (req: Request) => Promise<unknown>> = {
     return prefs;
   },
 
+  /** Tells the home page whether the code was entered. */
+  "GET session": async () => ({ ok: true }),
+
+  /** Daily Focus: tasks, the running timer, goals, ticks, timers and reviews. */
+  "GET focus": getFocus,
+
+  "GET reports": () => getInsights("focus"),
+
+  "PUT focus": async (req) => {
+    const b = await body(req);
+    if (typeof b.key !== "string" || !FOCUS_KEY.test(b.key) || typeof b.value !== "object") throw new HttpError(400, "Invalid data.");
+    if (b.value === null) return void (await q(`DELETE FROM focus_data WHERE key = $1`, [b.key]));
+    const value = JSON.stringify(b.value);
+    if (value.length > 100_000) throw new HttpError(400, "That is too much text to save.");
+    await q(`INSERT INTO focus_data (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [b.key, value]);
+  },
+
   "GET push": async () => ({ publicKey: (await vapid()).publicKey }),
 
   "POST push": async (req) => {
@@ -105,15 +122,20 @@ const routes: Record<string, (req: Request) => Promise<unknown>> = {
   "GET remind": async (req) => {
     const secret = process.env.CRON_SECRET;
     if (!secret || !same(req.headers.get("authorization") ?? "", `Bearer ${secret}`)) throw new HttpError(401, "Not allowed.");
-    return runReminders();
+    const result = await runReminders();
+    await autoReports(clockIn((await getPrefs()).timezone).date);
+    return result;
   },
 
   "POST remind": () => runReminders(),
 
   "POST insights": async (req) => {
-    const { today } = await body(req);
-    if (!isDate(today)) throw new HttpError(400, "Invalid date.");
-    return createInsight(today);
+    const { today, app, period, start } = await body(req);
+    if (!isDate(today) || (app !== "routine" && app !== "focus")) throw new HttpError(400, "Invalid report.");
+    if (period === "all") return createInsight(app, period, "", today);
+    if (period !== "week" && period !== "month") throw new HttpError(400, "Invalid report.");
+    if (!isDate(start) || start > today || start !== (period === "week" ? weekStart : monthStart)(start)) throw new HttpError(400, "Invalid date.");
+    return createInsight(app, period, start, today);
   },
 
   "POST login": async (req) => {
@@ -123,10 +145,10 @@ const routes: Record<string, (req: Request) => Promise<unknown>> = {
     const [{ n }] = await q<{ n: number }>(
       `SELECT count(*)::int AS n FROM login_fails WHERE at > now() - interval '15 minutes'`,
     );
-    if (n >= 20) throw new HttpError(429, "Too many wrong passwords. Try again in 15 minutes.");
+    if (n >= 20) throw new HttpError(429, "Too many wrong codes. Try again in 15 minutes.");
     if (typeof b.password !== "string" || !same(b.password, password)) {
       await q(`INSERT INTO login_fails DEFAULT VALUES`);
-      throw new HttpError(401, "Wrong password.");
+      throw new HttpError(401, "Wrong code.");
     }
     await q(`DELETE FROM login_fails`);
     return Response.json({ ok: true }, { headers: { "set-cookie": loginCookie() } });

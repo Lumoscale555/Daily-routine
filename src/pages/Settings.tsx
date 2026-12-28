@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
 import { api, useStore } from "../store";
 import { Badge } from "../look";
@@ -90,7 +91,7 @@ export default function Settings() {
   const { habits } = useStore();
   return (
     <>
-      <header className="page-head"><h1>Settings</h1></header>
+      <header className="page-head" style={{ "--title": "linear-gradient(to right, #64748b, #2563eb)" } as CSSProperties}><h1>Settings</h1></header>
       <Notifications />
       {(["daily", "weekly", "monthly"] as Cadence[]).map((c) => (
         <section className="card" key={c}>

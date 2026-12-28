@@ -12,7 +12,7 @@
       "destination": "/api?path=:path*"
     },
     {
-      "source": "/(weekly|monthly|analysis|settings|login)",
+      "source": "/(daily|weekly|monthly|analysis|settings|login|focus|focus/.*)",
       "destination": "/index.html"
     }
   ],

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useState } from "react";
 import { Sheet } from "../sheet";
 import { useStore } from "../store";
@@ -14,7 +15,7 @@ export default function Daily() {
   const done = tallyFor(daily, [date], map, today).done;
   return (
     <>
-      <header className="page-head">
+      <header className="page-head" style={{ "--title": "linear-gradient(to right, #0ea5e9, #2563eb)" } as CSSProperties}>
         <div>
           <h1>{date === today ? "Today" : fmt(date, { weekday: "long" })}</h1>
           <p className="muted">{fmt(date, { weekday: "long", day: "numeric", month: "long" })} · {done} of {daily.length} done</p>

@@ -1,30 +1,12 @@
-import { StrictMode, type ComponentType } from "react";
+import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource-variable/geist";
-import "./styles.css";
-import { Nav } from "./nav";
-import Analysis from "./pages/Analysis";
-import Daily from "./pages/Daily";
-import Login from "./pages/Login";
-import Monthly from "./pages/Monthly";
-import Settings from "./pages/Settings";
-import Weekly from "./pages/Weekly";
-import { usePath } from "./router";
-import { StoreProvider } from "./store";
 
-const PAGES: Record<string, ComponentType> = {
-  "/weekly": Weekly, "/monthly": Monthly, "/analysis": Analysis, "/settings": Settings,
-};
+// Two apps, each with its own styles: /focus is Daily Focus, everything else is the habit tracker.
+const theme = localStorage.getItem("daily-focus-theme");
+const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+document.documentElement.classList.toggle("dark", dark);
 
-function App() {
-  const path = usePath();
-  if (path === "/login") return <Login />;
-  const Page = PAGES[path] ?? Daily;
-  return (
-    <div className="shell">
-      <Nav />
-      <main><StoreProvider><Page /></StoreProvider></main>
-    </div>
-  );
-}
+const isFocus = /^\/focus(\/|$)/.test(location.pathname);
+document.title = isFocus ? "Daily Focus" : "Daily Routine";
+const { default: App } = await (isFocus ? import("./focus/main") : import("./tracker"));
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
