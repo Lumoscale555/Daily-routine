@@ -2,7 +2,7 @@ import { addDays, fmt } from "./stats.js";
 
 // Daily Focus data and its totals. Used by the pages and by the Gemini reports.
 export type FocusTask = { id: string; text: string };
-export type Session = { taskId: string; name: string; minutes: number };
+export type Session = { taskId: string; name: string; minutes: number; at?: string }; // at: local start time, HH:MM
 export type Log = Record<string, Session>; // one day's timers, by timer id
 export type Ticks = Record<string, { done?: boolean; note?: string }>; // one day's ticks, by task id
 export type Review = { finished: boolean | null; missed: string[]; improvement: string; submittedAt: string | null };
@@ -28,6 +28,21 @@ export const duration = (min: number) => {
 /** First day with any work, or `today` when there is none. */
 export const firstFocusDay = (docs: Docs, today: string) =>
   Object.keys(docs).filter((k) => /^(log|ticks|review):/.test(k)).map((k) => k.slice(k.indexOf(":") + 1)).reduce((a, b) => (b < a ? b : a), today);
+
+const PARTS: [string, number][] = [["Morning", 5], ["Afternoon", 12], ["Evening", 17], ["Night", 21]];
+/** Focus time by when each timer started. Morning is 5 AM to noon, afternoon to 5 PM, evening to 9 PM, then night. */
+export function byTimeOfDay(docs: Docs, days: string[]) {
+  const parts = PARTS.map(([part]) => ({ part, minutes: 0, timers: 0 }));
+  for (const date of days)
+    for (const s of Object.values((docs[`log:${date}`] ?? {}) as Log)) {
+      if (!s.at) continue; // saved before start times were kept
+      const h = Number(s.at.slice(0, 2));
+      const p = parts[h < 5 ? 3 : PARTS.filter(([, from]) => h >= from).length - 1];
+      p.minutes += s.minutes;
+      p.timers++;
+    }
+  return parts;
+}
 
 export function summarize(docs: Docs, days: string[]) {
   const tasks = tasksOf(docs);

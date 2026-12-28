@@ -11,11 +11,12 @@ interface Timer {
   minutes: number;
   endsAt: number | null; // null while paused
   left: number; // milliseconds left when paused
+  at?: string; // local start time, HH:MM
 }
 
 const KEY = 'timer';
 const saveSession = (t: Timer, minutes: number, end: number) =>
-  setDoc<Log>(`log:${focusDay(0, end)}`, (l) => ({ ...l, [t.id]: { taskId: t.taskId, name: t.name, minutes } }));
+  setDoc<Log>(`log:${focusDay(0, end)}`, (l) => ({ ...l, [t.id]: { taskId: t.taskId, name: t.name, minutes, at: t.at } }));
 
 async function notify(title: string, body: string) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -68,7 +69,7 @@ function useTimerState() {
     unlockSound();
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
     setNow(Date.now());
-    setDoc<Timer>(KEY, () => ({ id: newId(), taskId: task.id, name: task.text, minutes, endsAt: Date.now() + minutes * 60000, left: 0 }));
+    setDoc<Timer>(KEY, () => ({ id: newId(), taskId: task.id, name: task.text, minutes, endsAt: Date.now() + minutes * 60000, left: 0, at: new Date().toTimeString().slice(0, 5) }));
   };
   const clear = () => {
     stopAlarm();

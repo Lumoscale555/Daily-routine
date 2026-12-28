@@ -7,7 +7,7 @@ import { toast } from '@/hooks/use-toast';
 import { focusDay, useData } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import type { Insight, Period } from '../../../server/gemini';
-import { duration, firstFocusDay, summarize } from '../../../shared/focus';
+import { byTimeOfDay, duration, firstFocusDay, summarize } from '../../../shared/focus';
 import { addDays, addMonths, fmt, monthDays, monthStart, range, weekDays, weekStart } from '../../../shared/stats';
 
 interface Report { id: number; created_at: string; kind: string; content: Insight }
@@ -74,6 +74,11 @@ const Box = ({ title, tone, items, className }: { title: string; tone: keyof typ
   </div>
 );
 
+const RESULTS = {
+  yes: ['Done', 'bg-green-500/15 text-green-800 dark:text-green-300'], partly: ['Partly', 'bg-amber-400/25'],
+  no: ['Not done', 'bg-red-500/15 text-red-800 dark:text-red-300'], unclear: ["Can't tell", 'bg-muted'],
+} as const;
+
 export default function Reports() {
   const docs = useData().docs!;
   const today = focusDay();
@@ -100,6 +105,9 @@ export default function Reports() {
   const best = [...s.byDay].sort((a, b) => b.minutes - a.minutes)[0];
   const worked = s.byTask.filter((t) => t.minutes || t.days_done);
   const most = Math.max(1, ...worked.map((t) => t.minutes));
+
+  const parts = byTimeOfDay(docs, days);
+  const partMost = Math.max(1, ...parts.map((p) => p.minutes));
 
   const months = new Map<string, number>();
   s.byDay.forEach((d) => months.set(monthStart(d.date), (months.get(monthStart(d.date)) ?? 0) + d.minutes));
@@ -166,6 +174,19 @@ export default function Reports() {
           {c && (
             <CardContent className="space-y-4">
               <p className="text-lg max-w-[70ch]">{c.summary}</p>
+              {!!c.last_advice?.length && (
+                <div className="rounded-xl border border-border p-4">
+                  <h3 className="font-semibold mb-2">Did you follow the last advice?</h3>
+                  <ul className="space-y-3">
+                    {c.last_advice.map((a, i) => (
+                      <li key={i} className="flex gap-3">
+                        <span className={cn('shrink-0 self-start w-20 text-center rounded-full py-0.5 text-sm font-semibold', RESULTS[a.result][1])}>{RESULTS[a.result][0]}</span>
+                        <span className="min-w-0">{a.advice}<span className="block text-sm text-muted-foreground">{a.why}</span></span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <div className="grid md:grid-cols-2 gap-3">
                 <Box title="What went well" tone="good" items={c.good} />
                 <Box title="What didn't get done" tone="bad" items={c.bad} />
@@ -187,6 +208,21 @@ export default function Reports() {
         <Card>
           <CardHeader><CardTitle className="text-xl">Focus time by {byMonth ? 'month' : 'day'}</CardTitle></CardHeader>
           <CardContent><Columns rows={bars} /></CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle className="text-xl">When you work</CardTitle><CardDescription>Focus time by when each timer started</CardDescription></CardHeader>
+          <CardContent>
+            <ul className="space-y-3">
+              {parts.map((p) => (
+                <li key={p.part} className="grid grid-cols-[5.5rem_minmax(0,1fr)_4.5rem] items-center gap-3 text-sm">
+                  <span className="font-medium">{p.part}</span>
+                  <span className="h-3 rounded-r bg-blue-600 dark:bg-[#5b8def]" style={{ width: `${(p.minutes * 100) / partMost}%` }} />
+                  <span className="text-right tabular-nums">{duration(p.minutes)}</span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
         </Card>
 
         <div className="grid lg:grid-cols-2 gap-6 items-start">
