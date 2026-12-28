@@ -1,5 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import type { Entry, Habit } from "../shared/stats.js";
+import { withNewDefaults, type Docs, type FocusTask } from "../shared/focus.js";
 
 type Query = <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]>;
 
@@ -26,6 +27,7 @@ const SCHEMA = [
     content TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS focus_data (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   `ALTER TABLE insights ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'routine:all:'`,
+  `ALTER TABLE habits ADD COLUMN IF NOT EXISTS sort INTEGER`,
   `CREATE TABLE IF NOT EXISTS login_fails (at TIMESTAMPTZ NOT NULL DEFAULT now())`,
 ];
 
@@ -61,27 +63,44 @@ export const q: Query = async (sql, params) => {
   return (await g.__db)(sql, params);
 };
 
-/** First run only: adds the starting daily habits. One statement, so it cannot run twice. */
+/**
+ * Adds the daily habits chosen in December 2026, once per database. An older name is renamed, so its ticks stay.
+ * One statement, so two devices opening the app together cannot run it twice.
+ */
 export const seed = (today: string) =>
   q(
-    `WITH s AS (INSERT INTO settings (key, value) VALUES ('seeded', '1') ON CONFLICT DO NOTHING RETURNING 1)
-     INSERT INTO habits (name, cadence, start_date)
-     SELECT v.name, 'daily', $1::text FROM s, (VALUES
-       (1,'No porn'),(2,'No sugar'),(3,'Gym'),(4,'Content reel'),(5,'Outreach to clients'),(6,'Meditation')
-     ) AS v(n, name) ORDER BY v.n`,
+    `WITH once AS (INSERT INTO settings (key, value) VALUES ('habits_2026_12', '1') ON CONFLICT DO NOTHING RETURNING 1),
+     v (n, name, old) AS (VALUES
+       (1, 'No porn', ''), (2, 'No sugar', ''), (3, 'Meditation', ''), (4, 'Outreach', 'Outreach to clients'), (5, 'Content', 'Content reel'),
+       (6, '10k steps', ''), (7, 'Gym', ''), (8, 'Read 10 pages', ''), (9, '4L water', ''), (10, 'Cold shower', ''), (11, 'Avoid outside food', '')),
+     renamed AS (
+       UPDATE habits h SET name = v.name, sort = v.n FROM v, once
+       WHERE NOT h.archived AND h.cadence = 'daily' AND lower(h.name) IN (lower(v.name), lower(v.old)))
+     INSERT INTO habits (name, cadence, start_date, sort)
+     SELECT v.name, 'daily', $1::text, v.n FROM once, v
+     WHERE NOT EXISTS (SELECT 1 FROM habits h WHERE NOT h.archived AND h.cadence = 'daily' AND lower(h.name) IN (lower(v.name), lower(v.old)))
+     ORDER BY v.n`,
     [today],
   );
 
 export const getHabits = () =>
-  q<Habit>(`SELECT id, name, cadence, start_date FROM habits WHERE NOT archived ORDER BY id`);
+  q<Habit>(`SELECT id, name, cadence, start_date FROM habits WHERE NOT archived ORDER BY sort NULLS LAST, id`);
 export const getEntries = () =>
   q<Entry>(
     `SELECT e.habit_id, e.date, e.status, e.note FROM entries e
      JOIN habits h ON h.id = e.habit_id WHERE NOT h.archived ORDER BY e.date, e.habit_id`,
   );
 
-export const getFocus = async () =>
-  Object.fromEntries((await q<{ key: string; value: string }>(`SELECT key, value FROM focus_data`)).map((r) => [r.key, JSON.parse(r.value) as unknown]));
+export async function getFocus(): Promise<Docs> {
+  const docs = Object.fromEntries((await q<{ key: string; value: string }>(`SELECT key, value FROM focus_data`)).map((r) => [r.key, JSON.parse(r.value)]));
+  // Once: a list saved before December 2026 gets the new tasks. Tasks the person added or renamed stay.
+  const [first] = await q(`INSERT INTO settings (key, value) VALUES ('focus_tasks_2026_12', '1') ON CONFLICT DO NOTHING RETURNING key`);
+  if (first && docs.tasks) {
+    docs.tasks = withNewDefaults(docs.tasks as FocusTask[]);
+    await q(`UPDATE focus_data SET value = $1 WHERE key = 'tasks'`, [JSON.stringify(docs.tasks)]);
+  }
+  return docs;
+}
 
 /** The newest reports of one app: "routine" or "focus". */
 export const getInsights = async (app: string) =>

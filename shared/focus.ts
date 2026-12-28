@@ -9,9 +9,15 @@ export type Review = { finished: boolean | null; missed: string[]; improvement: 
 export type Goal = { id: string; title: string; completed: boolean };
 export type Docs = Record<string, unknown>;
 
-export const DEFAULT_TASKS: FocusTask[] = [
-  "Deep agency work", "Cold outreach to prospects", "Content creation", "Instagram reel", "Trading learning", "Trading practice", "Team meeting",
-].map((text) => ({ id: text.toLowerCase().replace(/ /g, "-"), text }));
+const named = (names: string[]): FocusTask[] => names.map((text) => ({ id: text.toLowerCase().replace(/ /g, "-"), text }));
+export const DEFAULT_TASKS = named(["Deep research", "Cold outreach to clients", "Finding leads", "Content creation", "Learning new skill"]);
+const OLD_DEFAULTS = named(["Deep agency work", "Cold outreach to prospects", "Content creation", "Instagram reel", "Trading learning", "Trading practice", "Team meeting"]);
+/** The new starting tasks, then every task that is not an untouched old starting task. */
+export const withNewDefaults = (tasks: FocusTask[]) => [
+  ...DEFAULT_TASKS,
+  ...tasks.filter((t) => ![...OLD_DEFAULTS, ...DEFAULT_TASKS].some((d) => d.text.toLowerCase() === t.text.toLowerCase()))
+    .map((t) => (DEFAULT_TASKS.some((d) => d.id === t.id) ? { ...t, id: t.id + "-2" } : t)),
+];
 export const tasksOf = (docs: Docs) => (docs.tasks as FocusTask[] | undefined) ?? DEFAULT_TASKS;
 
 /** The calendar (ISO) week of a date, like 2026-W53. Weeks run Monday to Sunday. */
@@ -79,7 +85,7 @@ export function written(docs: Docs, days: string[]) {
   return days.flatMap((date) => {
     const ticks = Object.entries((docs[`ticks:${date}`] ?? {}) as Ticks);
     const r = docs[`review:${date}`] as Review | undefined;
-    const notes = ticks.filter(([, t]) => t.note).map(([id, t]) => `${names.get(id) ?? "Deleted task"}: ${t.note}`);
+    const notes = ticks.filter(([, t]) => t.note).map(([id, t]) => ({ task: names.get(id) ?? "Deleted task", note: t.note! }));
     if (!notes.length && !r) return [];
     return [{
       date: `${date} ${fmt(date, { weekday: "short" })}`, notes,

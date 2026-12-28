@@ -70,14 +70,14 @@ export function TaskList({ selected, onSelect, locked }: Props) {
                 )}
                 {active && <Timer className="w-4 h-4 text-primary shrink-0" aria-hidden />}
                 <div className="flex items-center shrink-0 text-muted-foreground">
-                  <Button variant="ghost" size="icon" className={cn('h-8 w-8', task.note && 'text-primary')} aria-label={`Note for ${task.text}`} onClick={() => setNoteFor(noteFor === task.id ? null : task.id)}><MessageSquare className="w-4 h-4" /></Button>
+                  {!active && <Button variant="ghost" size="icon" className={cn('h-8 w-8', task.note && 'text-primary')} aria-label={`Note for ${task.text}`} onClick={() => setNoteFor(noteFor === task.id ? null : task.id)}><MessageSquare className="w-4 h-4" /></Button>}
                   <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Rename ${task.text}`} onClick={() => setEditing(task.id)}><Edit2 className="w-4 h-4" /></Button>
                   <Button variant="ghost" size="icon" className="h-8 w-8 hover:text-destructive" aria-label={`Delete ${task.text}`} disabled={locked && active}
                     onClick={() => window.confirm(`Delete "${task.text}"?`) && deleteTask(task.id)}><Trash2 className="w-4 h-4" /></Button>
                 </div>
               </div>
-              {noteFor === task.id && (
-                <div className="px-4 pb-4"><Textarea placeholder="Add a note for today..." value={task.note} maxLength={1000} autoFocus onChange={(e) => setNote(task.id, e.target.value)} /></div>
+              {(active || noteFor === task.id) && (
+                <div className="px-4 pb-4"><Textarea aria-label={`Notes for ${task.text}`} placeholder="Notes for today: what did you do, find or learn?" value={task.note} maxLength={5000} rows={4} autoFocus={!active} className="bg-background resize-y" onChange={(e) => setNote(task.id, e.target.value)} /></div>
               )}
             </li>
           );

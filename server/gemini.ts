@@ -64,7 +64,7 @@ Write to the person as "you", in short plain sentences:
 - next_steps: 3 small specific actions for ${next}.
 ${STYLE}`,
   focus: (span, next) => `You are a direct, supportive work coach. Below is what one person worked on during ${span} as JSON. They pick a task, run a timer and work until it ends.
-"by_task" has focus minutes, timers, days worked and days ticked as done. "not_worked_on" lists tasks with no timer and no tick. "time_of_day" is focus time by when timers started; if it has data, say under patterns when they work most.
+"by_task" has focus minutes, timers, days worked and days ticked as done. "not_worked_on" lists tasks with no timer and no tick. "notes_and_reviews" holds what they wrote each day under a task: use it to say what they actually did, found or learned, not just how long they worked. If a task has time but no notes, you may suggest writing one. "time_of_day" is focus time by when timers started; if it has data, say under patterns when they work most.
 ${RULES}
 
 Write to the person as "you", in short plain sentences, and write times like "2h 15m":

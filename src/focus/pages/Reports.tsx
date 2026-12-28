@@ -7,7 +7,7 @@ import { toast } from '@/hooks/use-toast';
 import { focusDay, useData } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import type { Insight, Period } from '../../../server/gemini';
-import { byTimeOfDay, duration, firstFocusDay, summarize } from '../../../shared/focus';
+import { byTimeOfDay, duration, firstFocusDay, summarize, written } from '../../../shared/focus';
 import { addDays, addMonths, fmt, monthDays, monthStart, range, weekDays, weekStart } from '../../../shared/stats';
 
 interface Report { id: number; created_at: string; kind: string; content: Insight }
@@ -108,6 +108,8 @@ export default function Reports() {
 
   const parts = byTimeOfDay(docs, days);
   const partMost = Math.max(1, ...parts.map((p) => p.minutes));
+
+  const notes = written(docs, days).filter((n) => n.notes.length || n.review?.improvement).reverse();
 
   const months = new Map<string, number>();
   s.byDay.forEach((d) => months.set(monthStart(d.date), (months.get(monthStart(d.date)) ?? 0) + d.minutes));
@@ -250,6 +252,24 @@ export default function Reports() {
             </CardContent>
           </Card>
         </div>
+
+        <Card>
+          <CardHeader><CardTitle className="text-xl">Your notes</CardTitle><CardDescription>What you wrote each day, newest first</CardDescription></CardHeader>
+          <CardContent>
+            {!notes.length && <p className="text-muted-foreground">No notes in this period. Write them under a task on the Today page.</p>}
+            <ul className="divide-y divide-border">
+              {notes.map((n) => (
+                <li key={n.date} className="py-4 first:pt-0 grid sm:grid-cols-[7rem_minmax(0,1fr)] gap-2">
+                  <span className="text-sm text-muted-foreground">{fmt(n.date.slice(0, 10), { weekday: 'short', ...day })}</span>
+                  <div className="space-y-3 min-w-0">
+                    {n.notes.map((x) => <div key={x.task}><p className="font-semibold">{x.task}</p><p className="whitespace-pre-wrap break-words">{x.note}</p></div>)}
+                    {n.review?.improvement && <div><p className="font-semibold">To improve</p><p className="whitespace-pre-wrap break-words">{n.review.improvement}</p></div>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       </div>
     </AppLayout>
   );

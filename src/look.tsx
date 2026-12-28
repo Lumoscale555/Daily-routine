@@ -2,9 +2,13 @@ import type { Habit } from "../shared/stats";
 import { Icon, type IconName } from "./icons";
 
 const ICONS: [RegExp, IconName][] = [
+  [/water|hydrat/i, "drop"],
+  [/shower|bath/i, "shower"],
+  [/\bread|book|pages/i, "book"],
+  [/steps|walk/i, "steps"],
   [/porn|nofap|scroll|phone|smok|alcohol|drink/i, "shield"],
   [/sugar|sweet|junk|food|diet|eat/i, "apple"],
-  [/gym|workout|exercise|run|walk/i, "gym"],
+  [/gym|workout|exercise|run/i, "gym"],
   [/reel|content|video|post|shoot/i, "video"],
   [/outreach|client|message|email|call|sales/i, "send"],
   [/meditat|sleep|pray|yoga|breath/i, "moon"],
